@@ -13,7 +13,7 @@ namespace minivp {
     struct OutputFrame {
         int width;
         int height;
-        std::uint64_t timestamp;
+        std::uint64_t ptsMs;
         std::vector<std::uint8_t> rgb;
     };
 }

@@ -2,6 +2,8 @@
 // Created by Alexis Cassion on 12/12/2025.
 //
 
+#include <vector>
+
 #include "../include/minivp/VideoProcessor.h"
 
 #include "internal/PlaybackClock.h"
@@ -9,27 +11,40 @@
 #include "internal/FrameQueue.h"
 
 namespace minivp {
+
     struct VideoProcessor::Impl {
 
     private:
-        FfmpegDecoder decoder_;
-        FrameQueue queue_;
+        FfmpegDecoder videoDecoder_;
+        FrameQueue frameQueue_;
         PlaybackClock playbackClock_;
-        FrameCallback onFrameDecoded_;
+        FrameCallback onFrameDecoded_ = [this] (const OutputFrame& frame) -> void { frameQueue_.push(frame); };
 
     public:
-
-        Impl(): queue_(FrameQueue()), playbackClock_(PlaybackClock()) {}
-
-        FrameCallback onFrameDecoded = [this] (OutputFrame frame) -> void { queue_.onFrameDecoded(frame); };
-
-        bool open(const std::string& path) {
-            return decoder_.open(path);
+        Impl():
+        frameQueue_(FrameQueue(600)), playbackClock_(PlaybackClock())
+        {
+            videoDecoder_.setOnFrameDecodedCallback(onFrameDecoded_);
         }
 
-        void setFrameCallback(FrameCallback callback) {
-            decoder_.setFrameCallback(onFrameDecoded);
-            queue_.setFrameCallback(callback);
+
+        bool open(const std::string& path) {
+            stop();
+            const bool res = videoDecoder_.open(path);
+            if (res) {
+                playbackClock_.setTotalTimeMs(videoDecoder_.getTotalDurationMs());
+            } else {
+                playbackClock_.setTotalTimeMs(0);
+            }
+            return res;
+        }
+
+        void setFrameCallback(const FrameCallback& callback) {
+            frameQueue_.setOnFramePoppedCallback(callback);
+        }
+
+        void flushDueFrames(std::vector<OutputFrame>& output, const int64_t dtsMs) {
+            frameQueue_.flushDueFrames(output, dtsMs);
         }
 
         void play() {
@@ -44,14 +59,15 @@ namespace minivp {
             playbackClock_.stop();
         }
 
-        void seekTo(std::int64_t pos_ms) {
-            playbackClock_.setPosition(pos_ms);
-            decoder_.seekTo(pos_ms);
-            queue_.onSeek(pos_ms);
+        void seekTo(std::int64_t posMs) {
+            playbackClock_.pause();
+            frameQueue_.onSeekRequested(posMs);
+            videoDecoder_.seekTo(posMs);
+            playbackClock_.seekTo(posMs, true);
         }
 
         [[nodiscard]] std::int64_t getTotalDurationMs() const {
-            return decoder_.getTotalDurationMs();
+            return playbackClock_.getTotalTimeMs();
         }
 
         [[nodiscard]] std::int64_t getPositionMs() const {
@@ -59,40 +75,53 @@ namespace minivp {
         }
     };
 
-    VideoProcessor::VideoProcessor(): _impl(std::make_unique<Impl>()) {}
+    VideoProcessor::VideoProcessor():
+    playbackState_(PlaybackState::Idle),
+    impl_(std::make_unique<Impl>())
+    {}
+
     VideoProcessor::~VideoProcessor() = default;
 
-    bool VideoProcessor::open(const std::string &path) {
-        _impl->stop();
-        return _impl->open(path);
+    bool VideoProcessor::open(const std::string &path) const {
+        impl_->stop();
+        return impl_->open(path);
     }
 
-    void VideoProcessor::setFrameCallback(FrameCallback callback) {
-        _impl->setFrameCallback(callback);
+    void VideoProcessor::setFrameCallback(const FrameCallback& callback) const {
+        impl_->setFrameCallback(callback);
+    }
+
+    void VideoProcessor::flushDueFrames(std::vector<OutputFrame>& output) const {
+        if (playbackState_ != PlaybackState::Playing) { return; }
+
+        impl_->flushDueFrames(output, impl_->getPositionMs());
     }
 
     void VideoProcessor::play() {
-        _impl->play();
+        impl_->play();
+        playbackState_ = PlaybackState::Playing;
     }
 
     void VideoProcessor::pause() {
-        _impl->pause();
+        impl_->pause();
+        playbackState_ = PlaybackState::Paused;
     }
 
     void VideoProcessor::stop() {
-        _impl->stop();
+        impl_->stop();
+        playbackState_ = PlaybackState::Idle;
     }
 
-    void VideoProcessor::seekTo(std::int64_t pos_ms) {
-        _impl->seekTo(pos_ms);
+    void VideoProcessor::seekTo(std::int64_t pos_ms) const {
+        impl_->seekTo(pos_ms);
     }
 
     [[nodiscard]] std::int64_t VideoProcessor::getTotalDurationMs() const {
-        return _impl->getTotalDurationMs();
+        return impl_->getTotalDurationMs();
     }
 
     [[nodiscard]] std::int64_t VideoProcessor::getPositionMs() const {
-        return _impl->getPositionMs();
+        return impl_->getPositionMs();
     }
 
 }

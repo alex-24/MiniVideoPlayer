@@ -10,7 +10,21 @@
 #include "OutputFrame.h"
 
 namespace minivp {
+
+    enum class PlaybackState {
+        Idle,
+        Playing,
+        Paused,
+        Finished,
+    };
+
     struct VideoProcessor {
+    private:
+        PlaybackState playbackState_;
+        struct Impl;
+        std::unique_ptr<Impl> impl_;
+
+    public:
         VideoProcessor();
         ~VideoProcessor();
 
@@ -32,14 +46,19 @@ namespace minivp {
          * @param path path to the file to process
          * @return true if the file is successfully opened, false otherwise
          */
-        bool open(const std::string& path);
+        [[nodiscard]] bool open(const std::string& path) const;
 
         /**
          * Register a callback to receive frames once processed
          *
          * @param callback the function to execute once the frame has been processed
          */
-        void setFrameCallback(FrameCallback callback);
+        void setFrameCallback(const FrameCallback& callback) const;
+
+        /**
+         * Fills @param output with the frames that have been processed and are ready to display since the last flush() call.
+         */
+        void flushDueFrames(std::vector<OutputFrame>& output) const;
 
         /**
          * Plays the media file from de current position (default: beginning)
@@ -61,7 +80,7 @@ namespace minivp {
          *
          * @param pos_ms position to seek to in milliseconds
          */
-        void seekTo(std::int64_t pos_ms);
+        void seekTo(std::int64_t pos_ms) const;
 
         /**
          * Gives the total duration of the playback media
@@ -77,10 +96,6 @@ namespace minivp {
          */
         [[nodiscard]] std::int64_t getPositionMs() const;
 
-
-    private:
-        struct Impl;
-        std::unique_ptr<Impl> _impl;
     };
 }
 
