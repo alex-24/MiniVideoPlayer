@@ -1,8 +1,12 @@
 # MiniVideoPlayer (WIP)
 
-The goal of this project is to create a basic MP4 video player library then wrap it in an interface to display.
+The goal of this project is to create a video player library + and interface using said libraryi.
 
 
-### Provisionnal stack:
-- Video Player Engine: C++20 + codec lib, 
-- Interface: SDL (Desktop) or Jetpack Compose (Android and/or Desktop)
+###  Stack:
+- Video Player Library (minivp):
+    - C++20
+    - Ffmpeg (decode & resize frames)
+- Apps:
+    - Desktop -> C++20, SDL2, minivp
+    - Android -> Kotlin, C++20, NDK, JNI, Jetpack Compse
