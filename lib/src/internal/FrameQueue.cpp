@@ -26,22 +26,31 @@ namespace minivp {
     }
 
 
-    bool FrameQueue::isEmpty() const {
-        return itemCount_ == 0;
+    bool FrameQueue::isEmpty() {
+        mutex_.lock();
+        const bool res = itemCount_ == 0;
+        mutex_.unlock();
+        return res;
     }
 
-    bool FrameQueue::isFull() const {
-        return itemCount_ == bufferSize_;
+    bool FrameQueue::isFull() {
+        mutex_.lock();
+        const bool res = itemCount_ == bufferSize_;
+        mutex_.unlock();
+        return res;
     }
 
     bool FrameQueue::push(const OutputFrame& frame) {
+        mutex_.lock();
         if (!isFull()) {
             frameBuffer_[pushIndex_] = frame;
             pushIndex_++;
             pushIndex_ %= bufferSize_;
             itemCount_++;
+            mutex_.unlock();
             return true;
         }
+        mutex_.unlock();
         return false;
     }
 
@@ -52,6 +61,7 @@ namespace minivp {
     }
 
      bool FrameQueue::pop(OutputFrame& output) {
+        mutex_.lock();
         if (isEmpty()) { return false; }
 
         output = std::move(frameBuffer_[popIndex_]);
@@ -64,10 +74,12 @@ namespace minivp {
             onFramePoppedCallback_(output);
         }
 
+        mutex_.unlock();
         return true;
     }
 
      void FrameQueue::flushDueFrames(std::vector<OutputFrame>& output, const int64_t dtsMs) {
+        mutex_.lock();
         OutputFrame outputFrame;
 
          while (const OutputFrame* frame = peek()) {
@@ -75,28 +87,35 @@ namespace minivp {
                 break;
             }
 
-            if (frame->ptsMs < dtsMs) {
+            if (frame->ptsMs <= dtsMs) {
                 if (frame->ptsMs > dtsMs - MAX_FRAME_AGE_MS) {
                     output.push_back(*frame);
                 }
                 pop(outputFrame);
             }
          }
+        mutex_.unlock();
     }
 
-    size_t FrameQueue::getItemCount() const {
-        return itemCount_;
+    size_t FrameQueue::getItemCount() {
+        mutex_.lock();
+        const size_t res = itemCount_;
+        mutex_.unlock();
+        return res;
     }
 
-    size_t FrameQueue::getBufferSize() const {
-        return bufferSize_;
+    size_t FrameQueue::getBufferSize() {
+        mutex_.lock();
+        const size_t res = bufferSize_;
+        mutex_.unlock();
+        return res;
     }
 
     void FrameQueue::onSeekRequested(int64_t posMs) {
+        mutex_.lock();
         pushIndex_ = 0;
         popIndex_ = 0;
         itemCount_ = 0;
-
+        mutex_.unlock();
     }
-
 }

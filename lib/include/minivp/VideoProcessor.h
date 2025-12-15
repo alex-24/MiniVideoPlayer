@@ -46,7 +46,7 @@ namespace minivp {
          * @param path path to the file to process
          * @return true if the file is successfully opened, false otherwise
          */
-        [[nodiscard]] bool open(const std::string& path) const;
+        [[nodiscard]] bool open(const std::string& path);
 
         /**
          * Register a callback to receive frames once processed

@@ -1,16 +1,71 @@
+#include <chrono>
+#include <cstdint>
+#include <fstream>
 #include <iostream>
+#include <string>
+#include <thread>
+#include <atomic>
 
-// TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
-int main() {
-    // TIP Press <shortcut actionId="RenameElement"/> when your caret is at the <b>lang</b> variable name to see how CLion can help you rename it.
-    auto lang = "C++";
-    std::cout << "Hello and welcome to " << lang << "!\n";
+#include "minivp/OutputFrame.h"
+#include "minivp/VideoProcessor.h"
 
-    for (int i = 1; i <= 5; i++) {
-        // TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-        std::cout << "i = " << i << std::endl;
+static void write_ppm(const minivp::OutputFrame& f, const std::string& path) {
+    // RGB24 PPM (P6)
+    std::ofstream out(path, std::ios::binary);
+    out << "P6\n" << f.width << " " << f.height << "\n255\n";
+    out.write(reinterpret_cast<const char*>(f.rgb.data()),
+              static_cast<std::streamsize>(f.rgb.size()));
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << "Usage: minivp_cli <path/to/video.mp4> [max_seconds]\n";
+        return 1;
     }
 
+    const std::string path = argv[1];
+    const int maxSeconds = (argc >= 3) ? std::stoi(argv[2]) : 5;
+
+    minivp::VideoProcessor processor;
+    if (!processor.open(path)) {
+        std::cerr << "open() failed\n";
+        return 2;
+    }
+
+    std::cout << "Opened: " << path << "\n";
+    std::cout << "Total duration (ms): " << processor.getTotalDurationMs() << "\n";
+
+    std::atomic<int> frameCount{0};
+    std::atomic<bool> wroteFirst{false};
+
+    processor.setFrameCallback([&](const minivp::OutputFrame& f) {
+        const int n = ++frameCount;
+
+        // Print occasionally to avoid spamming
+        if (n <= 5 || (n % 30 == 0)) {
+            std::cout << "Frame #" << n
+                      << " ptsMs=" << f.ptsMs
+                      << " " << f.width << "x" << f.height
+                      << " rgbBytes=" << f.rgb.size()
+                      << "\n";
+        }
+
+        if (!wroteFirst.exchange(true)) {
+            write_ppm(f, "frame0.ppm");
+            std::cout << "Wrote frame0.ppm\n";
+        }
+    });
+
+    processor.play();
+
+    // Let it run a bit
+    std::vector<minivp::OutputFrame> out;
+    for (int i = 0; i < maxSeconds * 100; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        processor.flushDueFrames(out);
+    }
+
+    processor.stop();
+    std::cout << "Stopped. Decoded frames: " << frameCount.load() << "\n";
     return 0;
-    // TIP See CLion help at <a href="https://www.jetbrains.com/help/clion/">jetbrains.com/help/clion/</a>. Also, you can try interactive lessons for CLion by selecting 'Help | Learn IDE Features' from the main menu.
 }

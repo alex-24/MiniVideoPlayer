@@ -20,13 +20,12 @@ target_include_directories(minivp
         /opt/homebrew/include # todo: support cross platform compilation ?
 )
 
-target_link_libraries(minivp PRIVATE
-        avcodec
-        avformat
-        avutil
-        swscale
-        swresample
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
+        libavcodec libavformat libavutil libswscale libswresample
 )
+
+target_link_libraries(minivp PRIVATE PkgConfig::FFMPEG)
 
 option(MINIVP_BUILD_CLI "Build the minivp CLI demo" ON)
 

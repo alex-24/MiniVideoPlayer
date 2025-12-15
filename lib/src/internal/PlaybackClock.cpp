@@ -41,7 +41,6 @@ namespace minivp {
         isRunning_ = false;
         wallClockAtResume_ = std::chrono::steady_clock::now();
         positionMsForResume_ = 0;
-        totalTimeMs_ = 0;
     }
 
     void PlaybackClock::seekTo(const int64_t positionMs, const bool autoPlay) {

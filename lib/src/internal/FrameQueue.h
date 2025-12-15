@@ -22,6 +22,7 @@ namespace minivp {
         size_t itemCount_;
         size_t pushIndex_;
         size_t popIndex_;
+        std::recursive_mutex mutex_;
 
 
     public:
@@ -32,8 +33,8 @@ namespace minivp {
 
         void setOnFramePoppedCallback(const FrameCallback& onFramePoppedCallback);
 
-        [[nodiscard]] bool isEmpty() const;
-        [[nodiscard]] bool isFull() const;
+        bool isEmpty();
+        bool isFull();
 
         bool push(const OutputFrame& frame);
         OutputFrame* peek();
@@ -42,8 +43,8 @@ namespace minivp {
 
         void onSeekRequested(int64_t posMs);
 
-        [[nodiscard]] size_t getItemCount() const;
-        [[nodiscard]] size_t getBufferSize() const;
+        size_t getItemCount();
+        size_t getBufferSize();
 
     };
 }

@@ -49,14 +49,17 @@ namespace minivp {
 
         void play() {
             playbackClock_.play();
+            videoDecoder_.play();
         }
 
         void pause() {
             playbackClock_.pause();
+            videoDecoder_.pause();
         }
 
         void stop() {
             playbackClock_.stop();
+            videoDecoder_.stop();
         }
 
         void seekTo(std::int64_t posMs) {
@@ -82,7 +85,8 @@ namespace minivp {
 
     VideoProcessor::~VideoProcessor() = default;
 
-    bool VideoProcessor::open(const std::string &path) const {
+    bool VideoProcessor::open(const std::string &path) {
+        playbackState_ = PlaybackState::Idle;
         impl_->stop();
         return impl_->open(path);
     }
