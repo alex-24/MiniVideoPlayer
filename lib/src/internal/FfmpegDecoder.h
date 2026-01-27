@@ -19,7 +19,7 @@ extern "C" {
 
 namespace minivp {
     struct OutputFrame;
-    using FrameCallback = std::function<void(const OutputFrame&)>;
+    using FrameCallback = std::function<bool(const OutputFrame&)>; // Returns true if frame was accepted
 
     struct FfmpegDecoder {
     private:

@@ -38,10 +38,9 @@ int main(int argc, char** argv) {
     std::atomic<int> frameCount{0};
     std::atomic<bool> wroteFirst{false};
 
-    processor.setFrameCallback([&](const minivp::OutputFrame& f) {
+    processor.setFrameCallback([&](const minivp::OutputFrame& f) -> bool {
         const int n = ++frameCount;
 
-        // Print occasionally to avoid spamming
         if (n <= 5 || (n % 30 == 0)) {
             std::cout << "Frame #" << n
                       << " ptsMs=" << f.ptsMs
@@ -54,11 +53,11 @@ int main(int argc, char** argv) {
             write_ppm(f, "frame0.ppm");
             std::cout << "Wrote frame0.ppm\n";
         }
+        return true;
     });
 
     processor.play();
 
-    // Let it run a bit
     std::vector<minivp::OutputFrame> out;
     for (int i = 0; i < maxSeconds * 100; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));

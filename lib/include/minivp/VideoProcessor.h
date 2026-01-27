@@ -37,7 +37,7 @@ namespace minivp {
         VideoProcessor& operator=(VideoProcessor&& source) noexcept;
 
 
-        using FrameCallback = std::function<void(const minivp::OutputFrame&)>;
+        using FrameCallback = std::function<bool(const minivp::OutputFrame&)>;
 
 
         /**

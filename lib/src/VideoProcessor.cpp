@@ -3,6 +3,8 @@
 //
 
 #include <vector>
+#include <thread>
+#include <chrono>
 
 #include "../include/minivp/VideoProcessor.h"
 
@@ -18,11 +20,12 @@ namespace minivp {
         FfmpegDecoder videoDecoder_;
         FrameQueue frameQueue_;
         PlaybackClock playbackClock_;
-        FrameCallback onFrameDecoded_ = [this] (const OutputFrame& frame) -> void { frameQueue_.push(frame); };
+        FrameCallback onFrameDecoded_ = [this] (const OutputFrame& frame) -> bool { return frameQueue_.push(frame); };
 
     public:
         Impl():
-        frameQueue_(FrameQueue(600)), playbackClock_(PlaybackClock())
+        frameQueue_(FrameQueue(600)),
+        playbackClock_(PlaybackClock())
         {
             videoDecoder_.setOnFrameDecodedCallback(onFrameDecoded_);
         }
@@ -48,8 +51,19 @@ namespace minivp {
         }
 
         void play() {
-            playbackClock_.play();
             videoDecoder_.play();
+            
+            // Wait for initial buffering (at least 30 frames or 1 second worth)
+            const size_t minBufferFrames = 30;
+            const int maxWaitMs = 5000; // Don't wait more than 5 seconds
+            int waitedMs = 0;
+            while (frameQueue_.getItemCount() < minBufferFrames && waitedMs < maxWaitMs) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                waitedMs += 10;
+            }
+            
+            // Start playback clock after buffering
+            playbackClock_.play();
         }
 
         void pause() {

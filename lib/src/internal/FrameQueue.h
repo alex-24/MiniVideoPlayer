@@ -10,7 +10,7 @@
 namespace minivp {
     struct OutputFrame;
 
-    using FrameCallback = std::function<void(const minivp::OutputFrame&)>;
+    using FrameCallback = std::function<bool(const minivp::OutputFrame&)>;
 
     constexpr int64_t MAX_FRAME_AGE_MS = 10000;
 
@@ -39,7 +39,7 @@ namespace minivp {
         bool push(const OutputFrame& frame);
         OutputFrame* peek();
         bool pop(OutputFrame& output);
-        void flushDueFrames(std::vector<OutputFrame>& output, int64_t dtsMs);
+        void flushDueFrames(std::vector<OutputFrame>& output, int64_t ptsMs);
 
         void onSeekRequested(int64_t posMs);
 

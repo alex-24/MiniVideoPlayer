@@ -42,7 +42,7 @@ namespace minivp {
 
     bool FrameQueue::push(const OutputFrame& frame) {
         mutex_.lock();
-        if (!isFull()) {
+        if (itemCount_ < bufferSize_) {
             frameBuffer_[pushIndex_] = frame;
             pushIndex_++;
             pushIndex_ %= bufferSize_;
@@ -62,7 +62,10 @@ namespace minivp {
 
      bool FrameQueue::pop(OutputFrame& output) {
         mutex_.lock();
-        if (isEmpty()) { return false; }
+        if (itemCount_ == 0) {
+            mutex_.unlock();
+            return false;
+        }
 
         output = std::move(frameBuffer_[popIndex_]);
 
@@ -78,22 +81,36 @@ namespace minivp {
         return true;
     }
 
-     void FrameQueue::flushDueFrames(std::vector<OutputFrame>& output, const int64_t dtsMs) {
+     void FrameQueue::flushDueFrames(std::vector<OutputFrame>& output, const int64_t ptsMs) {
         mutex_.lock();
         OutputFrame outputFrame;
 
-         while (const OutputFrame* frame = peek()) {
-            if (frame->ptsMs > dtsMs) {
+        u_int count = 0;
+
+        // Process all frames that are due (ptsMs <= dtsMs)
+        while (itemCount_ > 0) {
+            const OutputFrame* frame = &frameBuffer_[popIndex_];
+            
+            // If this frame is in the future, stop processing
+            if (frame->ptsMs > ptsMs) {
                 break;
             }
 
-            if (frame->ptsMs <= dtsMs) {
-                if (frame->ptsMs > dtsMs - MAX_FRAME_AGE_MS) {
-                    output.push_back(*frame);
-                }
-                pop(outputFrame);
+            // Frame is due - add to output if not too old, then pop it
+            if (frame->ptsMs > ptsMs - MAX_FRAME_AGE_MS) {
+                output.push_back(*frame);
             }
-         }
+            
+            // Pop the frame
+            outputFrame = std::move(frameBuffer_[popIndex_]);
+            popIndex_++;
+            popIndex_ %= bufferSize_;
+            itemCount_--;
+
+            if (onFramePoppedCallback_) {
+                onFramePoppedCallback_(outputFrame);
+            }
+        }
         mutex_.unlock();
     }
 

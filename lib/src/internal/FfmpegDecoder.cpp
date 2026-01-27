@@ -13,12 +13,11 @@ namespace minivp {
 
     FfmpegDecoder::FfmpegDecoder() {
         avformat_network_init();
-    };
+    }
 
     FfmpegDecoder::~FfmpegDecoder() {
         cleanup();
     }
-
 
     bool FfmpegDecoder::open(const std::string &filePath) {
         cleanup();
@@ -34,7 +33,7 @@ namespace minivp {
             return false;
         }
 
-        int bestStreamIndex = av_find_best_stream(
+        int bestVideoStreamIndex = av_find_best_stream(
             avFormatContext_,
             AVMEDIA_TYPE_VIDEO,
             -1,
@@ -42,8 +41,8 @@ namespace minivp {
             nullptr,
             0);
 
-        if (bestStreamIndex < 0) {
-            std::cerr << "Could not find stream" << std::endl;
+        if (bestVideoStreamIndex < 0) {
+            std::cerr << "Could not find video stream" << std::endl;
             return false;
         }
 
@@ -191,6 +190,7 @@ namespace minivp {
         uint8_t* destinationSlice[1] = { rgbBuffer.data() };
         int destinationStride[1] = { rgbStride };
 
+        // todo: separate concerns, keep 1 event loop thread + one frame flushing thread
         while (isRunning_) {
             if (isPaused_) {
                 // crude pause; replace with condition_variable later
@@ -260,7 +260,11 @@ namespace minivp {
                     out.ptsMs = tsMs;
                     out.rgb = rgbBuffer; // copy
 
-                    onFrameDecodedCallback_(out);
+                    // If frame wasn't accepted (queue full), wait a bit before continuing
+                    if (!onFrameDecodedCallback_(out)) {
+                        std::cerr << "[debug] Pending frame acceptation\n";
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    }
                 }
 
                 av_frame_unref(avFrame_);
